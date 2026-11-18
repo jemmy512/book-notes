@@ -27,7 +27,7 @@ Set-NetIPInterface -InterfaceIndex <ETHERNET_INDEX> -AddressFamily IPv4 -Forward
 Advertise the current AI subnet and the additional SSH host:
 
 ```powershell
-tailscale set --advertise-routes=10.x.x.x/16,10.x.x.x/32 --unattended
+tailscale set --advertise-routes=10.72.0.0/13,10.224.0.0/16 --unattended
 ```
 
 In the Tailscale admin console:
