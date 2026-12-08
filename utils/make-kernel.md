@@ -1818,3 +1818,62 @@ dfhh:schedule* OR dfhh:pick_next_task*
 # Combined high-signal query
 (dfn:kernel/sched/* OR s:sched/ OR s:"sched:") AND rt:1.week.ago..
 ```
+
+# https://patchew.org/linux/
+
+**Search Tips**
+
+Use the site's Search box or [a Linux-scoped search](https://patchew.org/search?q=project%3Alinux). Search uses `/search?q=...`, not `/linux/?q=...`; include `project:linux` to avoid results from other projects.
+
+* `project:linux`: Restrict results to Linux patch series.
+* `sched` or `subject:sched`: Search subject keywords, not bodies or filenames. Results are series heads (cover letters or standalone patches), not every message in a thread.
+* `from:peterz`: Match a substring of the sender's name/address.
+* `to:linux-kernel@vger.kernel.org`: Match a substring of recipients (To/Cc).
+* `age:<1w` or `<1w`: Newer than one week; `age:>1m` means older than one month. Units: `d` = day, `w` = 7 days, `m` = 30 days, `y` = 365 days. Age uses the message date, not the last reply date.
+* `is:complete`: All patches in the series have been received.
+* `is:reviewed`: All patches in the series are marked reviewed.
+* `is:obsolete` (also `is:obsoleted`, `is:old`): A newer revision exists; `not:obsolete` excludes superseded series.
+* `is:merged`: Included in the project's tracked Git tree.
+* `is:applied`: Patchew successfully applied the series and made a Git tree available; this does **not** mean the maintainer merged it.
+* `is:tested`: Series marked tested; inspect individual results for pass/fail.
+* `is:pull`: Pull requests.
+* `has:replies`: Series received a reply apart from patches sent by the submitter.
+* `success:git`, `failure:testing`, `pending:testing`, `running:testing`: Filter result states. Names match the named result and its dotted sub-results, e.g. `testing.TEST-NAME`. Success requires at least one matching result and all matching results to have succeeded.
+* `maint:NAME` or `maintained-by:NAME`: Match recorded maintainer information; availability depends on project metadata.
+* `id:MESSAGE-ID`: Exact Message-ID match; angle brackets are optional. Use the cover letter's ID for a multi-patch series, since search returns series heads.
+* `ack:USERNAME`, `nack:USERNAME`, `review:USERNAME`, `queue:NAME`: Patchew user review/queue filters, distinct from email review tags. `me` refers to the logged-in user; `queue:NAME` searches that user's queue.
+
+**Combining terms — different from lore.kernel.org**
+
+* Space-separated terms are ANDed: `sched from:peterz`.
+* Braces mean OR: `{sched locking}`.
+* Parentheses group AND terms: `{(sched from:peterz) (locking from:mingo)}`.
+* `!TERM` negates a term, e.g. `!has:replies`; `-TERM` also works.
+* State shortcuts: `+reviewed` = `is:reviewed`, `-obsolete` = `not:obsolete`.
+* Do not copy lore syntax such as `s:`, `dfn:`, `rt:`, or literal `AND` / `OR` / `NOT`. Patchew does not provide lore-style quoted phrases or wildcard syntax; use subject keywords and its grouping operators instead.
+
+Example queries to paste into the Search box (the `#` lines are explanations, not part of the queries):
+
+```text
+# Recent scheduler series, excluding older revisions
+project:linux sched age:<1w not:obsolete
+
+# Scheduler or locking series from a particular sender
+project:linux {sched locking} from:peterz age:<1m
+
+# Complete series without replies
+project:linux sched is:complete !has:replies not:obsolete
+
+# Reviewed series not yet merged into the tracked tree
+project:linux sched is:reviewed not:merged not:obsolete
+
+# Series with a failed test result
+project:linux failure:testing age:<1w
+
+# Successfully applied series (not proof of upstream acceptance)
+project:linux success:git sched age:<1m
+```
+
+Status filters depend on Patchew's imported mail, tracked Git tree, and configured testing; missing results do not prove a patch is untested or unmerged elsewhere.
+
+Syntax reference: [Patchew search implementation and embedded help](https://github.com/patchew-project/patchew/blob/master/api/search.py).
