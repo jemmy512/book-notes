@@ -24,17 +24,25 @@ Set-NetIPInterface -InterfaceIndex <TAILSCALE_INDEX> -AddressFamily IPv4 -Forwar
 Set-NetIPInterface -InterfaceIndex <ETHERNET_INDEX> -AddressFamily IPv4 -Forwarding Enabled
 ```
 
-Advertise the current AI subnet and the additional SSH host:
+Advertise the approved office subnet routes:
 
 ```powershell
-tailscale set --advertise-routes=10.72.0.0/13,10.224.0.0/16 --unattended
+tailscale set --advertise-routes=10.72.0.0/13,10.224.0.0/16,10.36.0.0/16 --unattended
 ```
 
 In the Tailscale admin console:
 - https://console.tailscale.com/admin/machines
-- Approve both routes for the Windows PC.
+- Approve the advertised routes for the Windows PC.
 - Permit only authorized users/devices and required service ports through grants/ACLs.
 - Coordinate firewall and routing changes with IT.
+
+### Optional: advertise the office PC as an exit node
+
+1. With IT approval, open the Tailscale tray menu on the office Windows PC and select **Exit node → Run exit node**. Leave the existing subnet routes enabled.
+2. In [Tailscale Machines](https://console.tailscale.com/admin/machines), find the Windows PC, select **Edit exit node**, enable **Allow exit node routing**, and save. Copy the PC's full MagicDNS name for the Surge setting below.
+3. If the tailnet uses custom grants or ACLs, verify that the **Surge Tailscale node** is allowed to use the exit node. For internet egress, grant only the approved public destinations and ports; use `autogroup:internet` only if broader internet access is intended. Exit-node approval is separate from route approval and access to private subnets.
+
+Keep the subnet routes for private office services. An exit node provides a default route; it does not replace subnet approval or private-service access controls.
 
 ### Example ACL policy (addresses redacted)
 
@@ -122,15 +130,29 @@ sudo brew services stop tailscale
 route -n get 10.x.x.x
 ```
 
-The office destinations should use the Tailscale tunnel interface (`utun` number can change). Confirm private HTTPS access independently of DNS and HTTP proxies:
+The office destinations should use the Tailscale tunnel interface (`utun` number can change). Confirm private HTTPS access independently of DNS and HTTP proxies.
 
 ## 3. Surge configuration
 
-Add these rules to the existing `[Rule]` section before broader proxy rules and `FINAL`:
+### Option A: use the standalone Mac Tailscale client
+
+Add this rule to the existing `[Rule]` section before broader proxy rules and `FINAL`. `DIRECT` uses the routes installed by the Mac's Tailscale client.
 
 ```ini
 IP-CIDR,10.x.x.x/16,DIRECT,no-resolve
 ```
+
+### Option B: use Surge's `TS` policy with the office exit node
+
+In the profile that defines `TS = tailscale, section-name=tailnet`, add the following line to the existing `[Tailscale tailnet]` section. Replace the example hostname with the Windows PC's full MagicDNS name. For a managed profile, update the source and refresh it in Surge instead of editing the `.managed` cache.
+
+```ini
+exit-node = office-windows.example-tailnet.ts.net
+```
+
+Keep existing rules that select `TS` and any working office `dns-server` setting. Only requests assigned to `TS` can use this exit node; Surge does not change the Mac's default route. More-specific Tailscale subnet routes take precedence. The `DIRECT` example above does not select `TS`.
+
+After refreshing the profile, check `surge-cli proxy-runtime-status TS` for the selected exit node and use `surge-cli rule explain <office-hostname>` to confirm the hostname selects `TS`. Test an approved destination end to end; a selected exit node alone does not establish that the destination is reachable. To stop using the exit node without removing subnet access, set `exit-node = none`.
 
 ## 4. AI DNS and connectivity checks
 
